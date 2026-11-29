@@ -3,31 +3,31 @@
   "configurations": [
     {
       "name": "Debug (macOS)",
-      "type": "cppdbg",
+      "type": "lldb",
       "request": "launch",
       "program": "${workspaceFolder}/build/VulkanFromScratch",
       "args": [],
-      "stopAtEntry": false,
+      "stopOnEntry": false,
       "cwd": "${workspaceFolder}",
-      "MIMode": "lldb",
+      //"MIMode": "lldb",
       //"miDebuggerPath": "/usr/bin/lldb",  
-      "externalConsole": false,
+      //"externalConsole": false,
       "preLaunchTask": "build (macOS)",
-      "osx": true
+      //"osx": true
     },
     {
       "name": "Release (macOS)",
-      "type": "cppdbg",
+      "type": "lldb",
       "request": "launch",
       "program": "${workspaceFolder}/build/VulkanFromScratch",
       "args": [],
-      "stopAtEntry": false,
+      "stopOnEntry": false,
       "cwd": "${workspaceFolder}",
-      "environment": [],
-      "externalConsole": false,
-      "MIMode": "lldb",
+      //"environment": [],
+      //"externalConsole": false,
+      //"MIMode": "lldb",
       "preLaunchTask": "build (macOS-Release)",
-      "osx": true
+      //"osx": true
     },
     {
       "name": "Debug (Windows)",
