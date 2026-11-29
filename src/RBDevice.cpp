@@ -479,13 +479,50 @@ namespace RottenBamboo
             RBLOG_FATAL("validation layers requested, but not available!");
             throw std::runtime_error("validation layers requested, but not available!");
         }
+        
+                uint32_t apiVersion = VK_API_VERSION_1_0; 
+
+        PFN_vkEnumerateInstanceVersion fpEnumerateInstanceVersion = 
+        reinterpret_cast<PFN_vkEnumerateInstanceVersion>(vkGetInstanceProcAddr(nullptr, "vkEnumerateInstanceVersion"));
+
+        if (fpEnumerateInstanceVersion != nullptr) 
+        {
+            fpEnumerateInstanceVersion(&apiVersion); 
+        }
+        //uint32_t apiVersion = props.apiVersion;
+        if (apiVersion >= VK_API_VERSION_1_4)
+        {
+            RBLOG_INFO("Vulkan 1.4 is supported");
+        }
+        else if (apiVersion >= VK_API_VERSION_1_3)
+        {
+            RBLOG_INFO("Vulkan 1.3 is supported");
+        }
+        else if (apiVersion >= VK_API_VERSION_1_2)
+        {
+            RBLOG_INFO("Vulkan 1.2 is supported");
+        }
+        else if (apiVersion >= VK_API_VERSION_1_1)
+        {
+            RBLOG_INFO("Vulkan 1.1 is supported");
+        }
+        else if (apiVersion >= VK_API_VERSION_1_0)
+        {
+            RBLOG_INFO("Vulkan 1.0 is supported");
+        }
+        else
+        {
+            RBLOG_FATAL("Vulkan version is not supported");
+            throw std::runtime_error("Vulkan version is not supported");
+        }
+
         VkApplicationInfo appInfo{};
         appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
         appInfo.pApplicationName = "HelloTriangle";
-        appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
+        appInfo.applicationVersion = apiVersion;
         appInfo.pEngineName = "WXEngine";
-        appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
-        appInfo.apiVersion = VK_API_VERSION_1_0;
+        appInfo.engineVersion = apiVersion;
+        appInfo.apiVersion = apiVersion;
 
         //add portability extension
         bool bPortabilityExtension = (GetVersionMajor() > 1 || (GetVersionMajor() == 1 && GetVersionMinor() > 2));
