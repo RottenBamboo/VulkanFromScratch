@@ -244,6 +244,15 @@ struct QueueFamilyIndices
     }
 };
 
+enum class VULKAN_VERSION
+{
+    VULKAN_1_0,
+    VULKAN_1_1,
+    VULKAN_1_2,
+    VULKAN_1_3,
+    VULKAN_MAX
+};
+
 #ifdef __ANDROID__
 #define VK_KHR_ANDROID_SURFACE_EXTENSION_NAME "VK_KHR_android_surface"
 #endif

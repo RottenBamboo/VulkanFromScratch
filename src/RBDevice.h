@@ -57,6 +57,7 @@ namespace RottenBamboo
         VkDeviceSize m_minUniformBufferAlignment;
         VkDeviceSize m_minStorageBufferOffsetAlignment;
         VkDeviceSize m_minTexelBufferOffsetAlignment;
+        VULKAN_VERSION vulkanVersion;
 
     private:
 
@@ -83,7 +84,7 @@ namespace RottenBamboo
 
         void createLogicalDevice();
 
-        bool isDeviceSuitable(VkPhysicalDevice device);
+        bool isDeviceSuitable(VkPhysicalDevice& device);
 
         bool checkValidationLayerSupport();
 
@@ -95,6 +96,8 @@ namespace RottenBamboo
 
         bool checkDeviceExtensionSupport(VkPhysicalDevice device);
         bool IsDeviceExtensionSupport(VkPhysicalDevice device, const char * checkExtensions);
+
+        bool queryVersionSupport1_3(VkPhysicalDevice& device);
 
         VkSampleCountFlagBits getMaxUsableSampleCount();
 

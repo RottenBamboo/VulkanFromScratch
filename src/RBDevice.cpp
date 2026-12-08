@@ -69,9 +69,11 @@ namespace RottenBamboo
 
     }
 
-    RBDevice::~RBDevice() {
+    RBDevice::~RBDevice() 
+    {
         vkDestroyDevice(device, nullptr);
-        if (enableValidationLayers) {
+        if (enableValidationLayers) 
+        {
             DestroyDebugUtilsMessengerEXT(instance, debugMessenger, nullptr);
         }
         vkDestroySurfaceKHR(instance, surface, nullptr);
@@ -91,19 +93,23 @@ namespace RottenBamboo
         vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, queueFamilies.data());
 
         int i = 0;
-        for (const auto &queueFamily: queueFamilies) {
-            if (queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+        for (const auto &queueFamily: queueFamilies) 
+        {
+            if (queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT) 
+            {
                 indices.graphicsFamily = i;
             }
 
             VkBool32 presentSupport = false;
             vkGetPhysicalDeviceSurfaceSupportKHR(device, i, surface, &presentSupport);
 
-            if (presentSupport) {
+            if (presentSupport) 
+            {
                 indices.presentFamily = i;
             }
 
-            if (indices.isComplete()) {
+            if (indices.isComplete()) 
+            {
                 break;
             }
 
@@ -146,27 +152,6 @@ namespace RottenBamboo
         }
         RBLOG_INFO("RBDevice::IsDeviceExtensionSupport()");
         return false;
-    }
-
-    bool RBDevice::isDeviceSuitable(VkPhysicalDevice device) 
-    {
-        QueueFamilyIndices indices = findQueueFamilies(device);
-
-        bool extensionSupported = checkDeviceExtensionSupport(device);
-
-        bool swapChainAdequate = false;
-        if (extensionSupported) 
-        {
-            SwapChainSupportDetails swapChainSupport = querySwapChainSupport(device, surface);
-            swapChainAdequate = !swapChainSupport.formats.empty() && !swapChainSupport.presentModes.empty();
-        }
-
-        VkPhysicalDeviceFeatures supportFeatures;
-        vkGetPhysicalDeviceFeatures(device, &supportFeatures);
-        std::cout << "RBDevice::isDeviceSuitable()" << std::endl;
-        RBLOG_INFO("RBDevice::isDeviceSuitable()");
-
-        return indices.graphicsFamily.has_value() && extensionSupported && swapChainAdequate;
     }
 
     // void RBDevice::createSurface(RBWindows& window) {
@@ -243,6 +228,64 @@ namespace RottenBamboo
             RBLOG_INFO("RBDevice::getMaxUsableSampleCount()");
     }
 
+    bool RBDevice::isDeviceSuitable(VkPhysicalDevice& device) 
+    {
+        QueueFamilyIndices indices = findQueueFamilies(device);
+
+        bool extensionSupported = checkDeviceExtensionSupport(device);
+
+        vulkanVersion = queryVersionSupport1_3(device) ? VULKAN_VERSION::VULKAN_1_3 : VULKAN_VERSION::VULKAN_1_2;
+
+        bool swapChainAdequate = false;
+        if (extensionSupported) 
+        {
+            SwapChainSupportDetails swapChainSupport = querySwapChainSupport(device, surface);
+            swapChainAdequate = !swapChainSupport.formats.empty() && !swapChainSupport.presentModes.empty();
+        }
+
+        std::cout << "RBDevice::isDeviceSuitable()" << std::endl;
+        RBLOG_INFO("RBDevice::isDeviceSuitable()");
+        
+        return indices.graphicsFamily.has_value() && extensionSupported && swapChainAdequate;
+    }
+
+    bool RBDevice::queryVersionSupport1_3(VkPhysicalDevice& device)
+    {
+        //Query for Vulkan 1.3 features
+	    VkPhysicalDeviceFeatures2                       query_device_features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+	    VkPhysicalDeviceVulkan13Features                query_vulkan13_features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+	    VkPhysicalDeviceExtendedDynamicStateFeaturesEXT query_extended_dynamic_state_features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT};
+
+	    query_device_features2.pNext  = &query_vulkan13_features;
+	    query_vulkan13_features.pNext = &query_extended_dynamic_state_features;
+        vkGetPhysicalDeviceFeatures2(device, &query_device_features2);
+
+        VkPhysicalDeviceProperties props;
+        vkGetPhysicalDeviceProperties(device, &props);
+        if (props.apiVersion < VK_API_VERSION_1_3)
+        {
+            std::cout << "vulkan1.3 is not supported" << std::endl;
+            RBLOG_INFO("Vulkan1.3 is not supported");
+            return false;
+        }
+
+        if (!query_vulkan13_features.dynamicRendering)
+	    {
+            return false;
+	    }
+
+	    if (!query_vulkan13_features.synchronization2)
+	    {
+            return false;
+	    }
+
+	    if (!query_extended_dynamic_state_features.extendedDynamicState)
+	    {
+            return false;
+	    }
+        return true;
+    }
+
     void RBDevice::pickPhysicalDevice() 
     {
         uint32_t deviceCount = 0;
@@ -255,7 +298,7 @@ namespace RottenBamboo
         {
             std::vector<VkPhysicalDevice> devices(deviceCount);
             vkEnumeratePhysicalDevices(instance, &deviceCount, devices.data());
-            for (const auto &device: devices) 
+            for (auto &device: devices) 
             {
                 if (isDeviceSuitable(device)) 
                 {
@@ -312,7 +355,33 @@ namespace RottenBamboo
         deviceFeatures.samplerAnisotropy = VK_TRUE;
         deviceFeatures.sampleRateShading = VK_TRUE;
 
+        
         VkDeviceCreateInfo createInfo{};
+        if(vulkanVersion == VULKAN_VERSION::VULKAN_1_3)
+        {
+            // Enable only specific Vulkan 1.3 features
+	        VkPhysicalDeviceExtendedDynamicStateFeaturesEXT enable_extended_dynamic_state_features = 
+            {
+	            .sType                  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT,
+	            .extendedDynamicState   = VK_TRUE
+            };
+
+	        VkPhysicalDeviceVulkan13Features enable_vulkan13_features = 
+            {
+	            .sType                  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+	            .pNext                  = &enable_extended_dynamic_state_features,
+	            .synchronization2       = VK_TRUE,
+	            .dynamicRendering       = VK_TRUE,
+	        };
+
+	        VkPhysicalDeviceFeatures2 enable_device_features2
+            {
+	            .sType                  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+	            .pNext                  = &enable_vulkan13_features
+            };
+            createInfo.pNext = &enable_device_features2;
+        }
+        
         createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
         createInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
         createInfo.pQueueCreateInfos = queueCreateInfos.data();
@@ -480,7 +549,7 @@ namespace RottenBamboo
             throw std::runtime_error("validation layers requested, but not available!");
         }
         
-                uint32_t apiVersion = VK_API_VERSION_1_0; 
+            uint32_t apiVersion = VK_API_VERSION_1_0; 
 
         PFN_vkEnumerateInstanceVersion fpEnumerateInstanceVersion = 
         reinterpret_cast<PFN_vkEnumerateInstanceVersion>(vkGetInstanceProcAddr(nullptr, "vkEnumerateInstanceVersion"));
