@@ -49,9 +49,12 @@ namespace RottenBamboo {
 
     void RBGBufferPass::clearFrameBuffers() 
     {
-        vkDestroyFramebuffer(rbDevice.device, gBufferFrameBuffers, nullptr);
-        gBufferFrameBuffers = VK_NULL_HANDLE;
-        std::cout << "RBGBufferPass::refreFrameBuffers()" << std::endl;
+        if(gBufferFrameBuffers != VK_NULL_HANDLE)
+        {
+            vkDestroyFramebuffer(rbDevice.device, gBufferFrameBuffers, nullptr);
+            gBufferFrameBuffers = VK_NULL_HANDLE;
+        }
+        std::cout << "RBGBufferPass::clearFrameBuffers()" << std::endl;
     }
     void RBGBufferPass::createFrameBuffers() {
         int attachmentCount = rbColorAttachmentDescriptors.rbImageManager.imageBundles.size();
@@ -100,6 +103,8 @@ namespace RottenBamboo {
         fillColorResolveAttachment(surfaceFormat.format, VK_SAMPLE_COUNT_1_BIT, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
         fillDepthAttachment(findDepthFormat(), msaaSamples, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+        
+        colorFormats.assign(pureColorAttachmentCount, colorAttachmentDescription.format);
 
         std::cout << "RBGBufferPass::setupAttachments()" << std::endl;
     }
@@ -146,8 +151,9 @@ namespace RottenBamboo {
         vertShaderModule(device), fragShaderModule(device), rbDescriptors(descriptors), rbColorAttachmentDescriptors(descriptorColorAttachment)
     {
         std::cout << "RBGBufferPass::RBGBufferPass()" << std::endl;
+        useDynamicRendering = true;
     }
-
+    
     void RBGBufferPass::InitializeGraphicPipeline()
     {
         createGraphicsPipeline();
@@ -173,18 +179,16 @@ namespace RottenBamboo {
     {
         //vkDestroyDescriptorSetLayout(rbDevice.device, rbDescriptors.descriptorSetManager.descriptorSetLayoutManager.descriptorSetLayout, nullptr);
         //vkDestroyDescriptorSetLayout(rbDevice.device, rbColorAttachmentDescriptors.descriptorSetManager.descriptorSetLayoutManager.descriptorSetLayout, nullptr);
-        vkDestroyFramebuffer(rbDevice.device, gBufferFrameBuffers, nullptr);
+        if(gBufferFrameBuffers != VK_NULL_HANDLE)
+        {
+            vkDestroyFramebuffer(rbDevice.device, gBufferFrameBuffers, nullptr);
+        }
         std::cout << "RBGBufferPass::~RBGBufferPass()" << std::endl;
     }
 
     void RBGBufferPass::Execute(VkCommandBuffer commandBuffer, VkRenderPassBeginInfo renderPassInfo, std::vector<RBDescriptors*> pDescriptorsGBuffersVec, ResourceManager& resourceManager) 
     {
-        vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
-
-        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
-
         RBScene* scene = RBApplication::GetScene();
-
         if(scene == nullptr)
         {
             return;
@@ -198,7 +202,61 @@ namespace RottenBamboo {
 
         int i = 0;
 
-        std::function<void(RBSceneNode*)> traverseNode = [&](RBSceneNode* node) 
+        std::vector<VkRenderingAttachmentInfo> colorAttachments;
+        VkRenderingAttachmentInfo depthAttachment{};
+        VkRenderingInfo renderingInfo{};
+
+        if (useDynamicRendering)
+        {
+            colorAttachments.reserve(pureColorAttachmentCount);
+            for (int i = 0; i < pureColorAttachmentCount; ++i)
+            {
+                auto& image = rbColorAttachmentDescriptors.rbImageManager.imageBundles[i];
+                transitionImage(commandBuffer, image.image,
+                                VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_NONE,
+                                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+
+                VkClearValue clearValue{};
+                if (renderPassInfo.pClearValues && i < static_cast<int>(renderPassInfo.clearValueCount))
+                {
+                    clearValue = renderPassInfo.pClearValues[i];
+                }
+                colorAttachments.push_back(makeAttachment(image.imageView, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                                          VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE, clearValue));
+            }
+
+            auto& depthImage = rbColorAttachmentDescriptors.rbImageManager.imageBundles[pureColorAttachmentCount];
+            transitionImage(commandBuffer, depthImage.image,
+                            VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+                            VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_NONE,
+                            VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                            VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_IMAGE_ASPECT_DEPTH_BIT);
+
+            VkClearValue depthClearValue{};
+            if (renderPassInfo.pClearValues && pureColorAttachmentCount < static_cast<int>(renderPassInfo.clearValueCount))
+            {
+                depthClearValue = renderPassInfo.pClearValues[pureColorAttachmentCount];
+            }
+            depthAttachment = makeAttachment(depthImage.imageView, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+                                            VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE, depthClearValue);
+
+            renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+            renderingInfo.renderArea = renderPassInfo.renderArea;
+            renderingInfo.layerCount = 1;
+            renderingInfo.colorAttachmentCount = static_cast<uint32_t>(colorAttachments.size());
+            renderingInfo.pColorAttachments = colorAttachments.data();
+            renderingInfo.pDepthAttachment = &depthAttachment;
+            vkCmdBeginRendering(commandBuffer, &renderingInfo);
+        }
+        else
+        {
+            vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+        }
+
+        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
+
+        std::function<void(RBSceneNode*)> traverseNode = [&](RBSceneNode* node)
         {
             if (!node) return;
 
@@ -245,7 +303,31 @@ namespace RottenBamboo {
 
         traverseNode(root);
 
-        vkCmdEndRenderPass(commandBuffer);
+        if (useDynamicRendering)
+        {
+            vkCmdEndRendering(commandBuffer);
+
+            for (int i = 0; i < pureColorAttachmentCount; ++i)
+            {
+                auto& image = rbColorAttachmentDescriptors.rbImageManager.imageBundles[i];
+                transitionImage(commandBuffer, image.image,
+                                VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+            }
+
+            auto& depthImage = rbColorAttachmentDescriptors.rbImageManager.imageBundles[pureColorAttachmentCount];
+            transitionImage(commandBuffer, depthImage.image,
+                            VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL,
+                            VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                            VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+                            VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+                            VK_IMAGE_ASPECT_DEPTH_BIT);
+        }
+        else
+        {
+            vkCmdEndRenderPass(commandBuffer);
+        }
     }
 
 }

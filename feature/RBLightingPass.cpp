@@ -63,7 +63,9 @@ namespace RottenBamboo {
         fillColorResolveAttachment(surfaceFormat.format, VK_SAMPLE_COUNT_1_BIT, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
 
         fillDepthAttachment(findDepthFormat(), msaaSamples, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL);
-
+        
+        colorFormats.assign(pureColorAttachmentCount, colorAttachmentDescription.format);
+        
         std::cout << "RBLightingPass::setupAttachments()" << std::endl;
     }
     
@@ -108,8 +110,8 @@ namespace RottenBamboo {
     : RBPipelineManager(colorAttachmentCount, bResolveAttachment, bDephAttament, device, layout), rbPipelineConfig(config),
       vertShaderModule(device), fragShaderModule(device), rbDescriptors(descriptors)
     {
-
-        std::cout << "RBLightingPass::RBGraphicPipelineManager()" << std::endl;
+        std::cout << "RBLightingPass::RBLightingPass()" << std::endl;
+        useDynamicRendering = false;
     }
 
     void RBLightingPass::InitializeGraphicPipeline()

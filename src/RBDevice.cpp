@@ -357,6 +357,13 @@ namespace RottenBamboo
 
         
         VkDeviceCreateInfo createInfo{};
+        createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+        createInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
+        createInfo.pQueueCreateInfos = queueCreateInfos.data();
+        createInfo.pEnabledFeatures = &deviceFeatures;
+        createInfo.enabledExtensionCount = static_cast<uint32_t>(deviceExtensions.size());
+        createInfo.ppEnabledExtensionNames = deviceExtensions.data();
+
         if(vulkanVersion == VULKAN_VERSION::VULKAN_1_3)
         {
             // Enable only specific Vulkan 1.3 features
@@ -381,15 +388,6 @@ namespace RottenBamboo
             };
             createInfo.pNext = &enable_device_features2;
         }
-        
-        createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-        createInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
-        createInfo.pQueueCreateInfos = queueCreateInfos.data();
-
-        createInfo.pEnabledFeatures = &deviceFeatures;
-
-        createInfo.enabledExtensionCount = static_cast<uint32_t>(deviceExtensions.size());
-        createInfo.ppEnabledExtensionNames = deviceExtensions.data();
 
         if (enableValidationLayers) 
         {
@@ -400,6 +398,7 @@ namespace RottenBamboo
         {
             createInfo.enabledLayerCount = 0;
         }
+        
         if (vkCreateDevice(physicalDevice, &createInfo, nullptr, &device) != VK_SUCCESS) 
         {
             RBLOG_FATAL("failed to create logical device!");

@@ -291,18 +291,60 @@ namespace RottenBamboo {
                              VkAttachmentStoreOp stencilStoreOp,
                              VkImageLayout initialLayout,
                              VkImageLayout finalLayout)
-        {
-            depthAttachmentDescription.format = format;
-            depthAttachmentDescription.samples = samples;
-            depthAttachmentDescription.loadOp = loadOp;
-            depthAttachmentDescription.storeOp = storeOp;
-            depthAttachmentDescription.stencilLoadOp = stencilLoadOp;
-            depthAttachmentDescription.stencilStoreOp = stencilStoreOp;
-            depthAttachmentDescription.initialLayout = initialLayout;
-            depthAttachmentDescription.finalLayout = finalLayout;
-            std::cout << "RBPipelineManager::fillColorAttachment()" << std::endl;
-            RBLOG_INFO("RBPipelineManager::fillColorAttachment()");
-        }
+    {
+        depthAttachmentDescription.format = format;
+        depthAttachmentDescription.samples = samples;
+        depthAttachmentDescription.loadOp = loadOp;
+        depthAttachmentDescription.storeOp = storeOp;
+        depthAttachmentDescription.stencilLoadOp = stencilLoadOp;
+        depthAttachmentDescription.stencilStoreOp = stencilStoreOp;
+        depthAttachmentDescription.initialLayout = initialLayout;
+        depthAttachmentDescription.finalLayout = finalLayout;
+        std::cout << "RBPipelineManager::fillDepthAttachment()" << std::endl;
+        RBLOG_INFO("RBPipelineManager::fillDepthAttachment()");
+    }
+
+    void RBPipelineManager::transitionImage(VkCommandBuffer cmd, VkImage image,
+                                            VkImageLayout oldLayout, VkImageLayout newLayout,
+                                            VkPipelineStageFlags2 srcStage, VkAccessFlags2 srcAccess,
+                                            VkPipelineStageFlags2 dstStage, VkAccessFlags2 dstAccess,
+                                            VkImageAspectFlags aspect)
+    {
+        VkImageMemoryBarrier2 barrier{};
+        barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+        barrier.srcStageMask  = srcStage;
+        barrier.srcAccessMask = srcAccess;
+        barrier.dstStageMask  = dstStage;
+        barrier.dstAccessMask = dstAccess;
+        barrier.oldLayout     = oldLayout;
+        barrier.newLayout     = newLayout;
+        barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barrier.image = image;
+        barrier.subresourceRange = {aspect, 0, 1, 0, 1};   // aspect, baseMip, levels, baseLayer, layers
+
+        VkDependencyInfo dep{};
+        dep.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+        dep.imageMemoryBarrierCount = 1;
+        dep.pImageMemoryBarriers = &barrier;
+
+        vkCmdPipelineBarrier2(cmd, &dep);
+    }
+
+    VkRenderingAttachmentInfo RBPipelineManager::makeAttachment(VkImageView view, VkImageLayout layout,
+                                                                VkAttachmentLoadOp load, VkAttachmentStoreOp store,
+                                                                VkClearValue clear)
+    {
+        VkRenderingAttachmentInfo att{};
+        att.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+        att.imageView = view;
+        att.imageLayout = layout;
+        att.resolveMode = VK_RESOLVE_MODE_NONE;
+        att.loadOp  = load;
+        att.storeOp = store;
+        att.clearValue = clear;
+        return att;   // keep it alive until vkCmdBeginRendering is called
+    }
 
     void RBPipelineManager::addColorAttachment(VkAttachmentDescription attachment)
     {
@@ -433,12 +475,34 @@ namespace RottenBamboo {
         pipelineInfo.pMultisampleState = &multisampling;
         pipelineInfo.pDepthStencilState = &depthStencil;
         pipelineInfo.pColorBlendState = &colorBlending;
+
         pipelineInfo.pDynamicState = nullptr;
+        
         pipelineInfo.layout = rbPipelineLayoutManager.pipelineLayout;
         pipelineInfo.renderPass = renderPass;
         pipelineInfo.subpass = 0;
         pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
         pipelineInfo.basePipelineIndex = -1;
+        pipelineInfo.pNext = nullptr;
+        
+        if(rbDevice.vulkanVersion < VULKAN_VERSION::VULKAN_1_3)
+        {
+            useDynamicRendering = false;
+        }
+
+        if (useDynamicRendering)
+        {
+	        // Pipeline rendering info (for dynamic rendering).
+	        pipelineRenderingInfo.sType                   = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+	        pipelineRenderingInfo.colorAttachmentCount    = static_cast<uint32_t>(colorFormats.size());
+            pipelineRenderingInfo.pColorAttachmentFormats = colorFormats.data();
+            pipelineRenderingInfo.depthAttachmentFormat   = isDepthAttachment ? findDepthFormat() : VK_FORMAT_UNDEFINED;
+
+            pipelineInfo.pNext = &pipelineRenderingInfo;
+            std::cout << "VkPipelineRenderingCreateInfo" << std::endl;
+            RBLOG_INFO("VkPipelineRenderingCreateInfo");
+        }
+        
         std::cout << "RBPipelineManager::fillGraphicsPipelineCreateInfo()" << std::endl;
         RBLOG_INFO("RBPipelineManager::fillGraphicsPipelineCreateInfo()");
     
@@ -454,8 +518,11 @@ namespace RottenBamboo {
         fillScissor(offset, swapChainExtent);
         fillViewportStateCreateInfo();
         setupAttachments();
-        fillRenderPass(imageLayout, rbColorAttachmentCount);
-        createFrameBuffers();
+        if (!useDynamicRendering)
+        {
+            fillRenderPass(imageLayout, rbColorAttachmentCount);
+            createFrameBuffers();
+        }
         fillRasterizerStateCreateInfo(VK_FALSE, VK_FALSE, VK_POLYGON_MODE_FILL, VK_CULL_MODE_NONE, VK_FRONT_FACE_CLOCKWISE, VK_FALSE, 0.0f, 0.0f, 0.0f, 1.0f);
         fillMultipleSampleStateCreateInfo(0, msaaSamples, VK_TRUE, 0.2f, nullptr, VK_FALSE, VK_FALSE);
         //fillDepthStencilStateCreateInfo(0, VK_TRUE, VK_TRUE, VK_COMPARE_OP_LESS, VK_FALSE, VK_FALSE, {}, {}, 0.0f, 1.0f);

@@ -15,6 +15,8 @@ namespace RottenBamboo {
 
         bool isResolveAttachment = false;
 
+        bool useDynamicRendering = false;
+
         bool isDepthAttachment = true;
 
         RBDevice &rbDevice;
@@ -36,6 +38,10 @@ namespace RottenBamboo {
         std::vector<VkPipelineShaderStageCreateInfo> shaderStageInfos{};
 
         VkGraphicsPipelineCreateInfo pipelineInfo{};
+        
+        VkPipelineRenderingCreateInfo pipelineRenderingInfo{};
+
+        std::vector<VkFormat> colorFormats{};
 
         std::vector<VkPipelineColorBlendAttachmentState> colorBlendAttachments{};
 
@@ -167,6 +173,16 @@ namespace RottenBamboo {
             VkAttachmentStoreOp stencilStoreOp,
             VkImageLayout initialLayout,
             VkImageLayout finalLayout);
+
+        void transitionImage(VkCommandBuffer cmd, VkImage image,
+                             VkImageLayout oldLayout, VkImageLayout newLayout,
+                             VkPipelineStageFlags2 srcStage, VkAccessFlags2 srcAccess,
+                             VkPipelineStageFlags2 dstStage, VkAccessFlags2 dstAccess,
+                             VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT);
+
+        VkRenderingAttachmentInfo makeAttachment(VkImageView view, VkImageLayout layout,
+                                                 VkAttachmentLoadOp load, VkAttachmentStoreOp store,
+                                                 VkClearValue clear);
 
         virtual void createFrameBuffers() = 0;
         

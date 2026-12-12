@@ -37,7 +37,7 @@ namespace RottenBamboo {
     
         void clearFrameBuffers();
 
-        VkFramebuffer gBufferFrameBuffers;
+        VkFramebuffer gBufferFrameBuffers = VK_NULL_HANDLE;
     
         //output image
         RBDescriptors &rbColorAttachmentDescriptors;
