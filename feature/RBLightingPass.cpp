@@ -111,7 +111,7 @@ namespace RottenBamboo {
       vertShaderModule(device), fragShaderModule(device), rbDescriptors(descriptors)
     {
         std::cout << "RBLightingPass::RBLightingPass()" << std::endl;
-        useDynamicRendering = false;
+        useDynamicRendering = true;
     }
 
     void RBLightingPass::InitializeGraphicPipeline()
@@ -139,10 +139,30 @@ namespace RottenBamboo {
     {
         std::cout << "RBLightingPass::~RBLightingPass()" << std::endl;
     }
-    void RBLightingPass::Execute(VkCommandBuffer commandBuffer, VkRenderPassBeginInfo renderPassInfo, RBDescriptors& descriptors, RBGUI& gui, UniformBufferShaderVariables& uniformMatirx) 
+    void RBLightingPass::Execute(VkCommandBuffer commandBuffer, VkRenderPassBeginInfo renderPassInfo, RBDescriptors& descriptors, VkImage image, VkImageView imageView, RBGUI& gui, UniformBufferShaderVariables& uniformMatirx) 
     {
-        vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
-
+        if(useDynamicRendering)
+        {
+            VkClearValue clearValue{};
+            if (renderPassInfo.pClearValues && renderPassInfo.clearValueCount > 0)
+            {
+                clearValue = renderPassInfo.pClearValues[0];
+            }
+            VkRenderingAttachmentInfo colorAttachment = makeAttachment(imageView, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                                                       VK_ATTACHMENT_LOAD_OP_LOAD, VK_ATTACHMENT_STORE_OP_STORE, clearValue);
+            VkRenderingInfo renderingInfo{};
+            renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+            renderingInfo.renderArea = renderPassInfo.renderArea;
+            renderingInfo.layerCount = 1;
+            renderingInfo.colorAttachmentCount = 1;
+            renderingInfo.pColorAttachments = &colorAttachment;
+            vkCmdBeginRendering(commandBuffer, &renderingInfo);
+        }
+        else
+        {
+            vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+        }
+        
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
 
         vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, rbPipelineLayoutManager.pipelineLayout, 0, 1, &descriptors.descriptorSetManager.descriptorSets[currentFrame], 0, nullptr);
@@ -150,7 +170,19 @@ namespace RottenBamboo {
         vkCmdDraw(commandBuffer, 3, 1, 0, 0);
 
         gui.Render(commandBuffer, uniformMatirx);
+        
+        if(useDynamicRendering)
+        {
+            vkCmdEndRendering(commandBuffer);
 
-        vkCmdEndRenderPass(commandBuffer);
+            transitionImage(commandBuffer, image,
+                    VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                    VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
+        }
+        else
+        {
+            vkCmdEndRenderPass(commandBuffer);
+        }
     }
 }

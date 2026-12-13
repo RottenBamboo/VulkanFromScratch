@@ -81,6 +81,11 @@ namespace RottenBamboo {
 
         void SetDepthView(VkImageView* depthView);
 
+        inline VkImageView GetSwapChainImageView(uint32_t imageIndex) const 
+        { 
+            return swapChainImageViews[imageIndex]; 
+        }
+
         ~RBSwapChain();
     };
 }

@@ -791,9 +791,12 @@ void RBApplication::processModelNode(
         lightingRenderPassInfo.clearValueCount = 1;
         lightingRenderPassInfo.pClearValues = &lightingClearValue;
 
-        skyPassManager.Execute(commandBuffer, skyRenderPassInfo, descriptorsSkyBox);
+        skyPassManager.Execute(commandBuffer, skyRenderPassInfo, descriptorsSkyBox,
+                       swapChain.swapChainImages[imageIndex], swapChain.GetSwapChainImageView(imageIndex));
 
-        lightPassManager.Execute(commandBuffer, lightingRenderPassInfo, descriptorsLighting, gui, uniformShaderVariables);
+        lightPassManager.Execute(commandBuffer, lightingRenderPassInfo, descriptorsLighting, 
+                         swapChain.swapChainImages[imageIndex], swapChain.GetSwapChainImageView(imageIndex), 
+                         gui, uniformShaderVariables);
 
         //std::cout << "after lightPassManager::Execute()" << std::endl;
 
