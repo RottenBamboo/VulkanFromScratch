@@ -419,7 +419,8 @@ namespace RottenBamboo {
         //initializedMaterialsVec.clear();
         
         descriptorsGBuffer.InitializeDescriptors(resourceShader.GetReflection(guidVertex), resourceShader.GetReflection(guidFragment));
-        //after GBuffer pass descriptors
+        
+        //sky pass descriptors
         auto skyShaderGuid = GetAssetRegistry()->GetGuid(SKY_SHADER_PATH);
         RBShaderDefinition* shaderDefSky = GetShaderDefinition(skyShaderGuid.value());
         std::string pathShaderVertex = shaderDefSky->GetData().stages[0].path;
@@ -428,6 +429,7 @@ namespace RottenBamboo {
         guidFragment = GetAssetRegistry()->GetGuid(pathShaderFragment).value();
         descriptorsSkyBox.InitializeDescriptors(resourceShader.GetReflection(guidVertex), resourceShader.GetReflection(guidFragment));
 
+        //lighting pass
         auto lightingShaderGuid = GetAssetRegistry()->GetGuid(LIGHTING_SHADER_PATH);
         RBShaderDefinition* shaderDefLighting = GetShaderDefinition(lightingShaderGuid.value());
         pathShaderVertex = shaderDefLighting->GetData().stages[0].path;
@@ -435,8 +437,23 @@ namespace RottenBamboo {
         pathShaderFragment = shaderDefLighting->GetData().stages[1].path;
         guidFragment = GetAssetRegistry()->GetGuid(pathShaderFragment).value();
         descriptorsLighting.InitializeDescriptors(resourceShader.GetReflection(guidVertex), resourceShader.GetReflection(guidFragment), true);
-        
+
+        //save attachment
         descriptorsAttachment.InitializeDescriptorsFrameBuffer(swapChainExtent, attachmentParams, depthParams, resourceShader.GetReflection(guidVertex), resourceShader.GetReflection(guidFragment), true);
+
+        //post process pass
+        auto postProcessShaderGuid = GetAssetRegistry()->GetGuid(POST_PROCESS_SHADER_PATH);
+        RBShaderDefinition* shaderDefPostProcess = GetShaderDefinition(postProcessShaderGuid.value());
+        pathShaderVertex = shaderDefPostProcess->GetData().stages[0].path;
+        guidVertex = GetAssetRegistry()->GetGuid(pathShaderVertex).value();
+        pathShaderFragment = shaderDefPostProcess->GetData().stages[1].path;
+        guidFragment = GetAssetRegistry()->GetGuid(pathShaderFragment).value();
+        TextureParams postProcessAttachmentParams = attachmentParams;
+        postProcessAttachmentParams.format = chooseSwapSurfaceFormat(querySwapChainSupport(device.physicalDevice, device.surface).formats).format;
+
+        //swapchain frame buffer for post process pass
+        descriptorsPostProcess.InitializeDescriptorsFrameBuffer(swapChainExtent, postProcessAttachmentParams, depthParams, resourceShader.GetReflection(guidVertex), resourceShader.GetReflection(guidFragment), false);
+
         std::cout << "RBApplication::InitializeDescriptors(const RBResourceShader& resourceShader)" << std::endl;
             RBLOG_INFO("RBApplication::InitializeDescriptors(const RBResourceShader& resourceShader)");
     }
@@ -446,6 +463,8 @@ namespace RottenBamboo {
         gBufferPass.InitializeGraphicPipeline();
 
         lightPassManager.InitializeGraphicPipeline();
+
+        postProcessManager.InitializeGraphicPipeline();
 
         skyPassManager.InitializeGraphicPipeline();
         std::cout << "RBApplication::InitializeGraphicPipeline()" << std::endl;
@@ -791,10 +810,29 @@ void RBApplication::processModelNode(
         lightingRenderPassInfo.clearValueCount = 1;
         lightingRenderPassInfo.pClearValues = &lightingClearValue;
 
+        // Post process pass
+        VkRenderPassBeginInfo postProcessRenderPassInfo{};
+        postProcessRenderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+        postProcessRenderPassInfo.renderPass = swapChain.renderPass;
+        postProcessRenderPassInfo.framebuffer = swapChain.swapChainFrameBuffers[imageIndex];
+        postProcessRenderPassInfo.renderArea.offset = {0, 0};
+        postProcessRenderPassInfo.renderArea.extent = swapChainExtent;
+
+        VkClearValue postProcessClearValue{};
+        postProcessClearValue.color = {{0.0f, 0.0f, 0.0f, 1.0f}};
+        postProcessRenderPassInfo.clearValueCount = 1;
+        postProcessRenderPassInfo.pClearValues = &postProcessClearValue;
+
+        //skybox and lighting renderpass write into before post process frame buffer
+        auto& postProcessInput = descriptorsPostProcess.rbImageManager.imageBundles[0];
         skyPassManager.Execute(commandBuffer, skyRenderPassInfo, descriptorsSkyBox,
-                       swapChain.swapChainImages[imageIndex], swapChain.GetSwapChainImageView(imageIndex));
+                   postProcessInput.image, postProcessInput.imageView);
 
         lightPassManager.Execute(commandBuffer, lightingRenderPassInfo, descriptorsLighting, 
+                         postProcessInput.image, postProcessInput.imageView, 
+                         gui, uniformShaderVariables);
+
+        postProcessManager.Execute(commandBuffer, postProcessRenderPassInfo, descriptorsPostProcess, 
                          swapChain.swapChainImages[imageIndex], swapChain.GetSwapChainImageView(imageIndex), 
                          gui, uniformShaderVariables);
 
@@ -848,7 +886,35 @@ void RBApplication::processModelNode(
 
         vkWaitForFences(device.device, 1, &swapChain.inFlightFences[currentFrame], VK_TRUE, UINT64_MAX);
 
-        vkResetFences(device.device, 1, &swapChain.inFlightFences[currentFrame]);
+        if (windows.framebufferResized)
+        {
+            windows.framebufferResized = false;
+            vkDeviceWaitIdle(device.device);
+            gBufferPass.clearFrameBuffers();
+            descriptorsAttachment.ReleaseAllResource();
+            descriptorsPostProcess.ReleaseAllResource();
+            swapChain.recreateSwapChain(nullptr);
+            RBSwapChain::SetSwapChainExtent(device, windows);
+
+            auto lightingShaderGuid = GetAssetRegistry()->GetGuid(LIGHTING_SHADER_PATH);
+            RBShaderDefinition* shaderDefLighting = GetShaderDefinition(lightingShaderGuid.value());
+            auto lightingGuidVertex = GetAssetRegistry()->GetGuid(shaderDefLighting->GetData().stages[0].path).value();
+            auto lightingGuidFragment = GetAssetRegistry()->GetGuid(shaderDefLighting->GetData().stages[1].path).value();
+            descriptorsAttachment.InitializeDescriptorsFrameBuffer(swapChainExtent, attachmentParams, depthParams, resourceShader.GetReflection(lightingGuidVertex), resourceShader.GetReflection(lightingGuidFragment), true);
+
+            auto postProcessShaderGuid = GetAssetRegistry()->GetGuid(POST_PROCESS_SHADER_PATH);
+            RBShaderDefinition* shaderDefPostProcess = GetShaderDefinition(postProcessShaderGuid.value());
+            auto postProcessGuidVertex = GetAssetRegistry()->GetGuid(shaderDefPostProcess->GetData().stages[0].path).value();
+            auto postProcessGuidFragment = GetAssetRegistry()->GetGuid(shaderDefPostProcess->GetData().stages[1].path).value();
+            TextureParams postProcessAttachmentParams = attachmentParams;
+            postProcessAttachmentParams.format = swapChain.swapChainImageFormat;
+            descriptorsPostProcess.InitializeDescriptorsFrameBuffer(swapChainExtent, postProcessAttachmentParams, depthParams, resourceShader.GetReflection(postProcessGuidVertex), resourceShader.GetReflection(postProcessGuidFragment), false);
+
+            gBufferPass.createGraphicsPipeline();
+            skyPassManager.createGraphicsPipeline();
+            lightPassManager.createGraphicsPipeline();
+            postProcessManager.createGraphicsPipeline();
+        }
 
         //update descriptor sets if needed
         updateDirtyDescriptorSets();
@@ -858,7 +924,7 @@ void RBApplication::processModelNode(
 
         if (result == VK_ERROR_OUT_OF_DATE_KHR)
         {
-            swapChain.recreateSwapChain(&(descriptorsAttachment.rbImageManager.imageBundles[descriptorsAttachment.rbImageManager.getImageCount() - 1].imageView));
+            windows.framebufferResized = true;
             return;
         }
         else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
@@ -866,6 +932,8 @@ void RBApplication::processModelNode(
             RBLOG_FATAL("failed to acquire swap chain image!");
             throw std::runtime_error("failed to acquire swap chain image!");
         }
+
+        vkResetFences(device.device, 1, &swapChain.inFlightFences[currentFrame]);
 
         updateUniformBuffer(currentFrame);
 
@@ -914,34 +982,7 @@ void RBApplication::processModelNode(
         
         if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || windows.framebufferResized)
         {
-            windows.framebufferResized = false;
-
-            vkDeviceWaitIdle(device.device);
-
-            gBufferPass.clearFrameBuffers();
-
-            descriptorsAttachment.ReleaseAllResource();
-            RBSwapChain::SetSwapChainExtent(device, windows);
-            
-            uuids::uuid guidVertex;
-            uuids::uuid guidFragment;
-            auto lightingShaderGuid = GetAssetRegistry()->GetGuid(LIGHTING_SHADER_PATH);
-            RBShaderDefinition* shaderDefLighting = GetShaderDefinition(lightingShaderGuid.value());
-            std::string pathShaderVertex = shaderDefLighting->GetData().stages[0].path;
-            guidVertex = GetAssetRegistry()->GetGuid(pathShaderVertex).value();
-            std::string pathShaderFragment = shaderDefLighting->GetData().stages[1].path;
-            guidFragment = GetAssetRegistry()->GetGuid(pathShaderFragment).value();
-
-            descriptorsAttachment.InitializeDescriptorsFrameBuffer(swapChainExtent,attachmentParams, depthParams, resourceShader.GetReflection(guidVertex), resourceShader.GetReflection(guidFragment), true);
-
-            gBufferPass.createGraphicsPipeline();
-
-            skyPassManager.createGraphicsPipeline();
-
-            lightPassManager.createGraphicsPipeline();
-
-            swapChain.recreateSwapChain(&(descriptorsAttachment.rbImageManager.imageBundles[descriptorsAttachment.rbImageManager.getImageCount() - 1].imageView));
-           
+            windows.framebufferResized = true;
         }
         else if (result != VK_SUCCESS) 
         {

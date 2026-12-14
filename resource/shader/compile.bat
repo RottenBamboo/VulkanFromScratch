@@ -39,6 +39,8 @@ glslc %FLAGS% "lighting.vert" -o "bin/lightingVert.spv"
 glslc %FLAGS% "lighting.frag" -o "bin/lightingFrag.spv"
 glslc %FLAGS% "sky.vert" -o "bin/skyVert.spv"
 glslc %FLAGS% "sky.frag" -o "bin/skyFrag.spv"
+glslc %FLAGS% "postProcess.vert" -o "bin/postProcessVert.spv"
+glslc %FLAGS% "postProcess.frag" -o "bin/postProcessFrag.spv"
 
 echo Shaders compile finished!
 pause

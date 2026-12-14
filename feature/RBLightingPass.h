@@ -15,7 +15,8 @@
 #include <iostream>
 
 namespace RottenBamboo {
-    class RBLightingPass : public RBPipelineManager {
+    class RBLightingPass : public RBPipelineManager 
+    {
 
      protected:
 

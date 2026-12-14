@@ -36,6 +36,7 @@ const std::string defaultScenePath = "untitled.scene";
 const std::string defaultWhiteImagePath = "textures/default_white.png";
 const std::string SKY_SHADER_PATH = "shaderDefinition/skyDefinition.shader";
 const std::string LIGHTING_SHADER_PATH = "shaderDefinition/lightingDefinition.shader";
+const std::string POST_PROCESS_SHADER_PATH = "shaderDefinition/postProcessDefinition.shader";
 const std::string DEFAULT_SHADER_REFLECTION = "shader/bin/gBufferFrag.spv";
 
 const std::vector<TexturesInfo> inputImageInfoMech = 
@@ -52,7 +53,12 @@ const std::vector<TexturesInfo> inputImageInfoLighting =
     TexturesInfo{VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_ASPECT_COLOR_BIT, false, "textures/Mech_Normal.jpg"}, // Normal
     TexturesInfo{VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT, false, "textures/Mech_AO.jpeg"}, // AO
     TexturesInfo{VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT, false, "textures/Mech_Emission.jpeg"},  // Emission
-    TexturesInfo{VK_FORMAT_D32_SFLOAT, VK_IMAGE_ASPECT_DEPTH_BIT, false, "textures/Mech_Emission.jpeg"}  // Emission
+    TexturesInfo{VK_FORMAT_D32_SFLOAT, VK_IMAGE_ASPECT_DEPTH_BIT, false, "textures/Mech_Emission.jpeg"}  // Depth
+};
+
+const std::vector<TexturesInfo> postProcessTexDescArray = 
+{
+    TexturesInfo{VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT, false, "textures/Mech_BaseMap.jpg"} // BaseMap
 };
 
 const TextureParams attachmentParams

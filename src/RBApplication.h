@@ -11,6 +11,7 @@
 #include "RBGBufferPass.h"
 #include "RBSkyPass.h"
 #include "RBLightingPass.h"
+#include "RBPostProcess.h"
 #include "RBBuffer.h"
 #include "RBResourceManager.h"
 #include "RBResourceShader.h"
@@ -160,7 +161,10 @@ namespace RottenBamboo
         RBDescriptors descriptorsSkyBox{device, commandBuffer, inputImageInfoSkyBox, false, uniformBuffers1};
 
         RBDescriptors descriptorsAttachment{device, commandBuffer, true, uniformBuffers1};
+        
         RBDescriptors descriptorsLighting{device, commandBuffer, inputImageInfoLighting, true, uniformBuffers1};
+        
+        RBDescriptors descriptorsPostProcess{device, commandBuffer, postProcessTexDescArray, true, uniformBuffers1};
 
         RBSwapChain swapChain{device, windows, commandBuffer};
         
@@ -169,6 +173,8 @@ namespace RottenBamboo
         RBSkyPass skyPassManager{skyBoxPassColorAttachmentCount, false, false, device, descriptorsSkyBox, pipelineConfig, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
 
         RBLightingPass lightPassManager{lightPassColorAttachmentCount, true, false, device, descriptorsLighting, pipelineConfig, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+
+        RBPostProcess postProcessManager{postProcessColorAttachmentCount, true, false, device, descriptorsPostProcess, pipelineConfig, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
 
         //RBBuffer<UniformBufferShaderVariables> uniformBuffers[MAX_FRAMES_IN_FLIGHT]{{device, commandBuffer, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT}, {device, commandBuffer, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT}};
 

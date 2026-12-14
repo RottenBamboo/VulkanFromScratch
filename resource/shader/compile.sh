@@ -47,5 +47,7 @@ glslc $FLAGS "lighting.vert" -o "$OUTPUT_DIR/lightingVert.spv"
 glslc $FLAGS "lighting.frag" -o "$OUTPUT_DIR/lightingFrag.spv"
 glslc $FLAGS "sky.vert" -o "$OUTPUT_DIR/skyVert.spv"
 glslc $FLAGS "sky.frag" -o "$OUTPUT_DIR/skyFrag.spv"
+glslc $FLAGS "postProcess.vert" -o "$OUTPUT_DIR/postProcessVert.spv"
+glslc $FLAGS "postProcess.frag" -o "$OUTPUT_DIR/postProcessFrag.spv"
 
 echo "Shaders compiled successfully!"

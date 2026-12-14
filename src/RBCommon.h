@@ -70,6 +70,7 @@ static const int gBufferPassDepthAttachmentCount = 1;
 static const int gBufferPassColorAttachmentCount = 4;
 static const int gBufferPassAttachmentCount = gBufferPassColorAttachmentCount + gBufferPassDepthAttachmentCount;
 static const int lightPassColorAttachmentCount = 1;
+static const int postProcessColorAttachmentCount = 1;
 static const int skyBoxPassColorAttachmentCount = 1;
 
 #define DEPTH_ATTACHMENT_COUNT 1
@@ -103,10 +104,12 @@ extern const std::string defaultSceneName;
 extern const std::string defaultWhiteImagePath;
 extern const std::string SKY_SHADER_PATH;
 extern const std::string LIGHTING_SHADER_PATH;
+extern const std::string POST_PROCESS_SHADER_PATH;
 extern const std::string DEFAULT_SHADER_REFLECTION;
 extern const std::vector<TexturesInfo> inputImageInfoMech;
 extern const std::vector<TexturesInfo> inputImageInfoSkyBox;
 extern const std::vector<TexturesInfo> inputImageInfoLighting;
+extern const std::vector<TexturesInfo> postProcessTexDescArray;
 extern const std::vector<TexturesInfo> mineCraftTex;
 
 extern uint32_t mipLevels;
