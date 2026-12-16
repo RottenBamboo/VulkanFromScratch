@@ -234,7 +234,7 @@ namespace RottenBamboo
 
         bool extensionSupported = checkDeviceExtensionSupport(device);
 
-        vulkanVersion = queryVersionSupport1_3(device) ? VULKAN_VERSION::VULKAN_1_3 : VULKAN_VERSION::VULKAN_1_2;
+        vulkanVersion = queryVersion14Support(device) ? VULKAN_VERSION::VULKAN_1_4 : (queryVersion13Support(device) ? VULKAN_VERSION::VULKAN_1_3 : VULKAN_VERSION::VULKAN_1_2);
 
         bool swapChainAdequate = false;
         if (extensionSupported) 
@@ -249,7 +249,7 @@ namespace RottenBamboo
         return indices.graphicsFamily.has_value() && extensionSupported && swapChainAdequate;
     }
 
-    bool RBDevice::queryVersionSupport1_3(VkPhysicalDevice& device)
+    bool RBDevice::queryVersion13Support(VkPhysicalDevice& device)
     {
         //Query for Vulkan 1.3 features
 	    VkPhysicalDeviceFeatures2                       query_device_features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
@@ -280,6 +280,32 @@ namespace RottenBamboo
 	    }
 
 	    if (!query_extended_dynamic_state_features.extendedDynamicState)
+	    {
+            return false;
+	    }
+        return true;
+    }
+
+    
+    bool RBDevice::queryVersion14Support(VkPhysicalDevice& device)
+    {
+        //Query for Vulkan 1.4 features
+	    VkPhysicalDeviceFeatures2                       query_device_features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+	    VkPhysicalDeviceVulkan14Features                query_vulkan14_features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES};
+
+	    query_device_features2.pNext  = &query_vulkan14_features;
+        vkGetPhysicalDeviceFeatures2(device, &query_device_features2);
+
+        VkPhysicalDeviceProperties props;
+        vkGetPhysicalDeviceProperties(device, &props);
+        if (props.apiVersion < VK_API_VERSION_1_4)
+        {
+            std::cout << "vulkan1.4 is not supported" << std::endl;
+            RBLOG_INFO("Vulkan1.4 is not supported");
+            return false;
+        }
+
+        if (!query_vulkan14_features.dynamicRenderingLocalRead)
 	    {
             return false;
 	    }
@@ -363,8 +389,9 @@ namespace RottenBamboo
         createInfo.pEnabledFeatures = &deviceFeatures;
         createInfo.enabledExtensionCount = static_cast<uint32_t>(deviceExtensions.size());
         createInfo.ppEnabledExtensionNames = deviceExtensions.data();
-
-        if(vulkanVersion == VULKAN_VERSION::VULKAN_1_3)
+        
+        void* featureTailNext = nullptr;
+        if(vulkanVersion >= VULKAN_VERSION::VULKAN_1_3)
         {
             // Enable only specific Vulkan 1.3 features
 	        VkPhysicalDeviceExtendedDynamicStateFeaturesEXT enable_extended_dynamic_state_features = 
@@ -387,6 +414,23 @@ namespace RottenBamboo
 	            .pNext                  = &enable_vulkan13_features
             };
             createInfo.pNext = &enable_device_features2;
+
+            if(vulkanVersion >= VULKAN_VERSION::VULKAN_1_4)
+            {
+	            VkPhysicalDeviceDynamicRenderingLocalReadFeaturesKHR enable_dynamic_rendering_local_read_features =
+                {
+	                .sType                      = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR,
+	                .dynamicRenderingLocalRead  = VK_TRUE
+                };
+
+                VkPhysicalDeviceVulkan14Features enable_vulkan14_features = 
+                {
+	                .sType                      = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES,
+	                .pNext                      = &enable_dynamic_rendering_local_read_features
+                };
+
+                enable_extended_dynamic_state_features.pNext = &enable_vulkan14_features;
+            }
         }
 
         if (enableValidationLayers) 

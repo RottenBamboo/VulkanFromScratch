@@ -253,6 +253,7 @@ enum class VULKAN_VERSION
     VULKAN_1_1,
     VULKAN_1_2,
     VULKAN_1_3,
+    VULKAN_1_4,
     VULKAN_MAX
 };
 

@@ -97,7 +97,8 @@ namespace RottenBamboo
         bool checkDeviceExtensionSupport(VkPhysicalDevice device);
         bool IsDeviceExtensionSupport(VkPhysicalDevice device, const char * checkExtensions);
 
-        bool queryVersionSupport1_3(VkPhysicalDevice& device);
+        bool queryVersion13Support(VkPhysicalDevice& device);
+        bool queryVersion14Support(VkPhysicalDevice& device);
 
         VkSampleCountFlagBits getMaxUsableSampleCount();
 

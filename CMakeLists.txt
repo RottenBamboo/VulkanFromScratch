@@ -190,7 +190,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC ${SDL_SPIRV_CROSS_INCLUDE_DIRS
 target_include_directories(${PROJECT_NAME} PUBLIC ${EFSW_INCLUDE_DIRS})
 
 # find Vulkan SDK
-find_package(Vulkan REQUIRED)
+find_package(Vulkan 1.4 REQUIRED)
 
 if (Vulkan_FOUND)
     message(STATUS "Vulkan SDK found at ${Vulkan_INCLUDE_DIRS}")
