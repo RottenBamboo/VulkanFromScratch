@@ -22,6 +22,7 @@
 #endif
 namespace RottenBamboo 
 {
+
     class RBDescriptors 
     {
     private:
@@ -37,16 +38,31 @@ namespace RottenBamboo
         //std::array<TexturesInfo, ImageCount> imagesInfo;
 public:
         std::vector<TexturesInfo> imagesInfo;
+        
+        struct PairShaderReflection
+        {
+            RBShaderReflection* vertexSR;
+            RBShaderReflection* fragmentSR;
+            PairShaderReflection() : vertexSR(nullptr), fragmentSR(nullptr) {}
+        };
+
+        std::vector<PairShaderReflection> shaderReflections;
 private:
         RBDevice &rbDevice;
 
         RBCommandBuffer &rbCommandBuffer;
 
+        void SetShaderReflections(RBShaderReflection* resourceShaderVertex, RBShaderReflection* resourceShaderFragment);
+
         void createDescriptorSetLayout();
 
         void createDescriptorPool();
 
+        void createDescriptorPool(uint32_t setCount);
+
         void createDescriptorSets();
+
+        void createMiddleDescriptorSets(const RBDescriptors& sourceDescriptors);
 
         void createDescriptorSetsFrameBuffer(const TextureParams& attachmentParams, const TextureParams& depthParams);
 
@@ -116,10 +132,18 @@ private:
                                    
         void SetBufferParams(TextureParams& attachmentParams, TextureParams& depthParams);
 
+        void InitializeMiddleDescriptors(const RBDescriptors& sourceDescriptors,
+                                   VkExtent2D framebufferExtent,
+                                   VkSampleCountFlagBits numSamples,
+                                   const RBShaderReflection* resourceShaderVertex,
+                                   const RBShaderReflection* resourceShaderFragment,
+                                   bool depthEnabled = false,
+                                   uint32_t maxBloomLevels = 0);
+
         void InitializeDescriptors(const RBShaderReflection* resourceShaderVertex, 
                                    const RBShaderReflection* resourceShaderFragment, 
                                    bool depthEnabled = false);
-        
+
         void InitializeDescriptorsFrameBuffer(VkExtent2D framebufferExtent, 
                                               const TextureParams& attachmentParams,
                                               const TextureParams& depthParams,

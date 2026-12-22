@@ -37,6 +37,8 @@ const std::string defaultWhiteImagePath = "textures/default_white.png";
 const std::string SKY_SHADER_PATH = "shaderDefinition/skyDefinition.shader";
 const std::string LIGHTING_SHADER_PATH = "shaderDefinition/lightingDefinition.shader";
 const std::string POST_PROCESS_SHADER_PATH = "shaderDefinition/postProcessDefinition.shader";
+const std::string BLOOM_BLUR_SHADER_PATH = "shaderDefinition/bloomBlurDefinition.shader";
+const std::string BLOOM_SHADER_PATH = "shaderDefinition/bloomDefinition.shader";
 const std::string DEFAULT_SHADER_REFLECTION = "shader/bin/gBufferFrag.spv";
 
 const std::vector<TexturesInfo> inputImageInfoMech = 
@@ -57,6 +59,11 @@ const std::vector<TexturesInfo> inputImageInfoLighting =
 };
 
 const std::vector<TexturesInfo> postProcessTexDescArray = 
+{
+    TexturesInfo{VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT, false, "textures/Mech_BaseMap.jpg"} // BaseMap
+};
+
+const std::vector<TexturesInfo> bloomTexDescArray = 
 {
     TexturesInfo{VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT, false, "textures/Mech_BaseMap.jpg"} // BaseMap
 };

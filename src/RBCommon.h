@@ -105,6 +105,8 @@ extern const std::string defaultWhiteImagePath;
 extern const std::string SKY_SHADER_PATH;
 extern const std::string LIGHTING_SHADER_PATH;
 extern const std::string POST_PROCESS_SHADER_PATH;
+extern const std::string BLOOM_BLUR_SHADER_PATH;
+extern const std::string BLOOM_SHADER_PATH;
 extern const std::string DEFAULT_SHADER_REFLECTION;
 extern const std::vector<TexturesInfo> inputImageInfoMech;
 extern const std::vector<TexturesInfo> inputImageInfoSkyBox;

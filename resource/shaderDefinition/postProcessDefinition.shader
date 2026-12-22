@@ -14,9 +14,16 @@
         {
             "name": "postTex",
             "type": "texture2D",
-	    "textureType": "Albedo",
-            "set": 1,
+	        "textureType": "Albedo",
+            "set": 0,
             "binding": 1
+        },
+        {
+            "name": "bloomTex",
+            "type": "texture2D",
+            "textureType": "Custom",
+            "set": 0,
+            "binding": 2
         }
     ]
 }

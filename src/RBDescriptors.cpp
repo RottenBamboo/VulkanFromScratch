@@ -57,9 +57,14 @@ namespace RottenBamboo{
 
     void RBDescriptors::createDescriptorPool()
     {
-        descriptorSetManager.descriptorPoolManager.fillDescriptorPoolSize(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT * bufferCount));
-        descriptorSetManager.descriptorPoolManager.fillDescriptorPoolSize(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT * imageCount));
-        descriptorSetManager.descriptorPoolManager.fillDescriptorPoolCreateInfo(VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT));
+        createDescriptorPool(MAX_FRAMES_IN_FLIGHT);
+    }
+
+    void RBDescriptors::createDescriptorPool(uint32_t setCount)
+    {
+        descriptorSetManager.descriptorPoolManager.fillDescriptorPoolSize(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, setCount * bufferCount);
+        descriptorSetManager.descriptorPoolManager.fillDescriptorPoolSize(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, setCount * imageCount);
+        descriptorSetManager.descriptorPoolManager.fillDescriptorPoolCreateInfo(VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, setCount);
         descriptorSetManager.descriptorPoolManager.CreateDescriptorPool();
     }
 
@@ -104,6 +109,42 @@ namespace RottenBamboo{
 
             //descriptorSetManager.fillDescriptotSetsWriteImage(i, 1, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &imageInfo);
             descriptorSetManager.updateDescriptorSets(rbDevice);
+        }
+    }
+
+    void RBDescriptors::createMiddleDescriptorSets(const RBDescriptors& sourceDescriptors)
+    {
+        const uint32_t sourceCount = 2 + static_cast<uint32_t>(rbImageManager.imageBundles.size());
+        const uint32_t setCount = sourceCount * MAX_FRAMES_IN_FLIGHT;
+        std::vector<VkDescriptorSetLayout> layouts(setCount, descriptorSetManager.descriptorSetLayoutManager.descriptorSetLayout);
+        descriptorSetManager.fillDescriptorSetsAllocateInfo(descriptorSetManager.descriptorPoolManager.descriptorPool, setCount, layouts.data());
+        descriptorSetManager.allocateDescriptorSets(rbDevice, setCount);
+
+        const auto& scene = sourceDescriptors.rbImageManager.imageBundles[0];
+        const auto& bloom = sourceDescriptors.rbImageManager.imageBundles[1];
+        std::vector<VkDescriptorImageInfo> sources = {scene.imageInfo, bloom.imageInfo};
+        for (const auto& level : rbImageManager.imageBundles)
+        {
+            sources.push_back({bloom.sampler, level.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL});
+        }
+
+        for (uint32_t frame = 0; frame < MAX_FRAMES_IN_FLIGHT; ++frame)
+        {
+            VkDescriptorBufferInfo bufferInfo{};
+            bufferInfo.buffer = rbBufferPtr[frame].buffer;
+            bufferInfo.offset = bufferOffset;
+            bufferInfo.range = bufferLength;
+
+            for (uint32_t source = 0; source < sourceCount; ++source)
+            {
+                const uint32_t setIndex = frame * sourceCount + source;
+                descriptorSetManager.fillDescriptotSetsWriteBuffer(setIndex, 0, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, &bufferInfo);
+                for (uint32_t binding = 1; binding <= imageCount; ++binding)
+                {
+                    descriptorSetManager.fillDescriptotSetsWriteImage(setIndex, binding, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &sources[source]);
+                }
+                descriptorSetManager.updateDescriptorSets(rbDevice);
+            }
         }
     }
 
@@ -581,19 +622,7 @@ namespace RottenBamboo{
     
     void RBDescriptors::InitializeDescriptors(const RBShaderReflection* resourceShaderVertex, const RBShaderReflection* resourceShaderFragment, bool depthEnabled)
     {
-        //checkImagesInfo();
-        for (std::unordered_map<uint32_t, RBDescriptorSetLayoutInfo>::const_iterator descriptorSetIt = resourceShaderVertex->descriptorSets.begin();
-             descriptorSetIt != resourceShaderVertex->descriptorSets.end(); ++descriptorSetIt)
-        {
-            uint32_t setIndex = descriptorSetIt->first;
-            const RBDescriptorSetLayoutInfo& descriptorSetLayoutInfo = descriptorSetIt->second;
-            for(std::unordered_map<uint32_t, RBDescriptorBinding>::const_iterator bindingIt = descriptorSetLayoutInfo.bindings.begin();
-                bindingIt != descriptorSetLayoutInfo.bindings.end(); ++bindingIt)
-            {
-                const RBDescriptorBinding& descriptorBinding = bindingIt->second;
-            }
-        }
-        
+        SetShaderReflections(const_cast<RBShaderReflection*>(resourceShaderVertex), const_cast<RBShaderReflection*>(resourceShaderFragment));
         SetResourceCount(resourceShaderVertex, resourceShaderFragment, depthEnabled);
         setTextureImageCount();
         createTextureImage();
@@ -602,6 +631,56 @@ namespace RottenBamboo{
         createDescriptorPool();
         createDescriptorSetLayout();
         createDescriptorSets();
+    }
+    void RBDescriptors::InitializeMiddleDescriptors(const RBDescriptors& sourceDescriptors,
+                                                    VkExtent2D framebufferExtent,
+                                                    VkSampleCountFlagBits numSamples,
+                                                    const RBShaderReflection* resourceShaderVertex,
+                                                    const RBShaderReflection* resourceShaderFragment,
+                                                    bool depthEnabled,
+                                                    uint32_t maxBloomLevels)
+    {
+        if (sourceDescriptors.rbImageManager.imageBundles.size() < 2 || sourceDescriptors.rbBufferPtr == nullptr)
+        {
+            throw std::runtime_error("Bloom descriptors require scene and bloom images and a uniform buffer!");
+        }
+
+        SetShaderReflections(const_cast<RBShaderReflection*>(resourceShaderVertex), const_cast<RBShaderReflection*>(resourceShaderFragment));
+        SetResourceCount(resourceShaderVertex, resourceShaderFragment, depthEnabled);
+        imageCount = sourceDescriptors.imageCount;
+        bufferCount = sourceDescriptors.bufferCount;
+        rbBufferPtr = sourceDescriptors.rbBufferPtr;
+        bufferOffset = sourceDescriptors.bufferOffset;
+        bufferLength = sourceDescriptors.bufferLength;
+
+        const auto& bloom = sourceDescriptors.rbImageManager.imageBundles[1];
+        std::vector<VkExtent2D> levelExtents;
+        VkExtent2D extent = framebufferExtent;
+        while (levelExtents.size() < maxBloomLevels)
+        {
+            extent.width = std::max(1u, extent.width / 2);
+            extent.height = std::max(1u, extent.height / 2);
+            levelExtents.push_back(extent);
+            if (extent.width == 1 && extent.height == 1)
+            {
+                break;
+            }
+        }
+
+        rbImageManager.setImageCount(static_cast<uint32_t>(levelExtents.size()));
+        for (uint32_t level = 0; level < levelExtents.size(); ++level)
+        {
+            auto& target = rbImageManager.imageBundles[level];
+            rbImageManager.fillImageInfo(levelExtents[level].width, levelExtents[level].height, 1, numSamples, bloom.viewInfo.format,
+                                         VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+            rbImageManager.createImage(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, target.image, target.imageMemory);
+            rbImageManager.fillViewInfo(target.viewInfo, target.image, VK_IMAGE_VIEW_TYPE_2D, bloom.viewInfo.format, VK_IMAGE_ASPECT_COLOR_BIT, 1);
+            rbImageManager.createImageView(target.viewInfo, target.imageView);
+        }
+
+        createDescriptorPool((2 + static_cast<uint32_t>(levelExtents.size())) * MAX_FRAMES_IN_FLIGHT);
+        createDescriptorSetLayout();
+        createMiddleDescriptorSets(sourceDescriptors);
     }
 
     void RBDescriptors::checkImagesInfo()
@@ -620,6 +699,15 @@ namespace RottenBamboo{
         // }
     }
 
+    void RBDescriptors::SetShaderReflections(RBShaderReflection* resourceShaderVertex, RBShaderReflection* resourceShaderFragment)
+    {
+        PairShaderReflection PS;
+        PS.vertexSR = resourceShaderVertex;
+        PS.fragmentSR = resourceShaderFragment;
+
+        shaderReflections.push_back(PS);
+    }
+
     void RBDescriptors::InitializeDescriptorsFrameBuffer(VkExtent2D framebufferExtent, 
                                                                                   const TextureParams& attachmentParams,
                                                                                   const TextureParams& depthParams,
@@ -627,6 +715,7 @@ namespace RottenBamboo{
                                                                                   const RBShaderReflection* resourceShaderFragment, bool depthEnabled)
     {
         SetResourceCount(resourceShaderVertex, resourceShaderFragment, depthEnabled);
+        SetShaderReflections(const_cast<RBShaderReflection*>(resourceShaderVertex), const_cast<RBShaderReflection*>(resourceShaderFragment));
         setTextureImageCount();
         createTextureImageFrameBuffer(framebufferExtent, attachmentParams, depthParams);
         createTextureImageViewFrameBuffer(attachmentParams, depthParams);

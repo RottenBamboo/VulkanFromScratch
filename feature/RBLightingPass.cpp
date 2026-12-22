@@ -10,8 +10,12 @@ namespace RottenBamboo {
     void RBLightingPass::setupShaders()
     {
         shaderStageInfos.clear();
-        fillShaderModule(GET_RESOURCE_ROOT_DIR + "shader/bin/lightingVert.spv", VK_SHADER_STAGE_VERTEX_BIT, "main", vertShaderModule);
-        fillShaderModule(GET_RESOURCE_ROOT_DIR + "shader/bin/lightingFrag.spv", VK_SHADER_STAGE_FRAGMENT_BIT, "main", fragShaderModule);
+
+        std::string vertexPath = rbDescriptors.shaderReflections[0].vertexSR->shaderPath;
+        std::string fragmentPath = rbDescriptors.shaderReflections[0].fragmentSR->shaderPath;
+
+        fillShaderModule(GET_RESOURCE_ROOT_DIR + vertexPath, VK_SHADER_STAGE_VERTEX_BIT, "main", vertShaderModule);
+        fillShaderModule(GET_RESOURCE_ROOT_DIR + fragmentPath, VK_SHADER_STAGE_FRAGMENT_BIT, "main", fragShaderModule);
     }
 
     void RBLightingPass::fillShaderModule(const std::string& shaderName, VkShaderStageFlagBits stage, const char* pName, RBShaderModule &shaderModule)

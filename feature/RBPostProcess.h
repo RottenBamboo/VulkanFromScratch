@@ -44,7 +44,7 @@ namespace RottenBamboo
 
         void InitializeGraphicPipeline() override;
 
-        RBPostProcess(int colorAttachmentCount, bool bResolveAttachment, bool bDephAttament, RBDevice &device, RBDescriptors &descriptors, const RBPipelineConfig &config, VkImageLayout layout);
+        RBPostProcess(int colorAttachmentCount, bool bResolveAttachment, bool bDephAttament, RBDevice &device, RBDescriptors &descriptors, RBDescriptors &bloomPrefilterDescriptors, RBDescriptors &bloomBlurDescriptors, const RBPipelineConfig &config, VkImageLayout layout);
 
         void fillGraphicsPipelineCreateInfo(uint32_t stageCount,
                                             const VkPipelineShaderStageCreateInfo* pStages,
@@ -69,10 +69,39 @@ namespace RottenBamboo
 
         virtual void Execute(VkCommandBuffer commandBuffer, VkRenderPassBeginInfo renderPassInfo, RBDescriptors& descriptors, VkImage image, VkImageView imageView, RBGUI& gui, UniformBufferShaderVariables& uniformMatirx);
 
+        void RenderBloom(VkCommandBuffer commandBuffer, VkRenderPassBeginInfo renderPassInfo, RBDescriptors& descriptors, VkImage image, VkImageView imageView, RBGUI& gui, UniformBufferShaderVariables& uniformMatirx);
+
+        void GetShaderReflection();
     private:
 
         RBShaderModule vertShaderModule;
 
         RBShaderModule fragShaderModule;
+
+        RBShaderModule bloomFragShaderModule;
+
+        RBShaderModule bloomBlurFragShaderModule;
+
+        VkPipeline bloomPipeline = VK_NULL_HANDLE;
+
+        VkPipeline bloomBlurPipeline = VK_NULL_HANDLE;
+
+        VkPipeline bloomUpsamplePipeline = VK_NULL_HANDLE;
+
+        RBDescriptors &rbBloomPrefilterDescriptors;
+        
+        RBDescriptors &rbBloomBlurDescriptors;
+
+        void createBloomResources();
+
+        void createBloomPipelines();
+
+        void renderBloomPass(VkCommandBuffer commandBuffer, VkRect2D renderArea, RBImageBundle& target,
+                             VkPipeline pipeline, VkDescriptorSet descriptorSet, const int32_t* sampleMode,
+                             VkAttachmentLoadOp loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE);
+
+        void renderBloomPrefilter(VkCommandBuffer commandBuffer, VkRect2D renderArea, RBImageBundle& bloom);
+
+        void renderBloomPyramid(VkCommandBuffer commandBuffer, VkRect2D renderArea, RBImageBundle& bloom);
     };
 }

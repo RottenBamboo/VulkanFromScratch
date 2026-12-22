@@ -448,11 +448,36 @@ namespace RottenBamboo {
         guidVertex = GetAssetRegistry()->GetGuid(pathShaderVertex).value();
         pathShaderFragment = shaderDefPostProcess->GetData().stages[1].path;
         guidFragment = GetAssetRegistry()->GetGuid(pathShaderFragment).value();
+        auto postProcessGuidVertex = guidVertex;
+        auto postProcessGuidFragment = guidFragment;
         TextureParams postProcessAttachmentParams = attachmentParams;
+
         postProcessAttachmentParams.format = chooseSwapSurfaceFormat(querySwapChainSupport(device.physicalDevice, device.surface).formats).format;
 
         //swapchain frame buffer for post process pass
-        descriptorsPostProcess.InitializeDescriptorsFrameBuffer(swapChainExtent, postProcessAttachmentParams, depthParams, resourceShader.GetReflection(guidVertex), resourceShader.GetReflection(guidFragment), false);
+        descriptorsPostProcess.InitializeDescriptorsFrameBuffer(swapChainExtent, postProcessAttachmentParams, depthParams, resourceShader.GetReflection(postProcessGuidVertex), resourceShader.GetReflection(postProcessGuidFragment), false);
+        
+        //bloom prefilter pass
+        auto bloomShaderGuid = GetAssetRegistry()->GetGuid(BLOOM_SHADER_PATH);
+        RBShaderDefinition* shaderDefBloom = GetShaderDefinition(bloomShaderGuid.value());
+        pathShaderVertex = shaderDefBloom->GetData().stages[0].path;
+        guidVertex = GetAssetRegistry()->GetGuid(pathShaderVertex).value();
+        pathShaderFragment = shaderDefBloom->GetData().stages[1].path;
+        guidFragment = GetAssetRegistry()->GetGuid(pathShaderFragment).value();
+        auto bloomPrefilterGuidVertex = guidVertex;
+        auto bloomPrefilterGuidFragment = guidFragment;
+        descriptorsBloomPrefilter.InitializeMiddleDescriptors(descriptorsPostProcess, swapChainExtent, msaaSamples, resourceShader.GetReflection(bloomPrefilterGuidVertex), resourceShader.GetReflection(bloomPrefilterGuidFragment), false);
+        
+        //bloom blur pass
+        auto bloomBlurShaderGuid = GetAssetRegistry()->GetGuid(BLOOM_BLUR_SHADER_PATH);
+        RBShaderDefinition* shaderDefBloomBlur = GetShaderDefinition(bloomBlurShaderGuid.value());
+        pathShaderVertex = shaderDefBloomBlur->GetData().stages[0].path;
+        guidVertex = GetAssetRegistry()->GetGuid(pathShaderVertex).value();
+        pathShaderFragment = shaderDefBloomBlur->GetData().stages[1].path;
+        guidFragment = GetAssetRegistry()->GetGuid(pathShaderFragment).value();
+        auto bloomBlurGuidVertex = guidVertex;
+        auto bloomBlurGuidFragment = guidFragment;
+        descriptorsBloomBlur.InitializeMiddleDescriptors(descriptorsPostProcess, swapChainExtent, msaaSamples, resourceShader.GetReflection(bloomBlurGuidVertex), resourceShader.GetReflection(bloomBlurGuidFragment), false, 5);
 
         std::cout << "RBApplication::InitializeDescriptors(const RBResourceShader& resourceShader)" << std::endl;
             RBLOG_INFO("RBApplication::InitializeDescriptors(const RBResourceShader& resourceShader)");
@@ -892,6 +917,8 @@ void RBApplication::processModelNode(
             vkDeviceWaitIdle(device.device);
             gBufferPass.clearFrameBuffers();
             descriptorsAttachment.ReleaseAllResource();
+            descriptorsBloomPrefilter.ReleaseAllResource();
+            descriptorsBloomBlur.ReleaseAllResource();
             descriptorsPostProcess.ReleaseAllResource();
             swapChain.recreateSwapChain(nullptr);
             RBSwapChain::SetSwapChainExtent(device, windows);
@@ -909,6 +936,8 @@ void RBApplication::processModelNode(
             TextureParams postProcessAttachmentParams = attachmentParams;
             postProcessAttachmentParams.format = swapChain.swapChainImageFormat;
             descriptorsPostProcess.InitializeDescriptorsFrameBuffer(swapChainExtent, postProcessAttachmentParams, depthParams, resourceShader.GetReflection(postProcessGuidVertex), resourceShader.GetReflection(postProcessGuidFragment), false);
+            descriptorsBloomPrefilter.InitializeMiddleDescriptors(descriptorsPostProcess, swapChainExtent, msaaSamples, resourceShader.GetReflection(postProcessGuidVertex), resourceShader.GetReflection(postProcessGuidFragment), false);
+            descriptorsBloomBlur.InitializeMiddleDescriptors(descriptorsPostProcess, swapChainExtent, msaaSamples, resourceShader.GetReflection(postProcessGuidVertex), resourceShader.GetReflection(postProcessGuidFragment), false, 5);
 
             gBufferPass.createGraphicsPipeline();
             skyPassManager.createGraphicsPipeline();
