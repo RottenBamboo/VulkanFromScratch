@@ -11,7 +11,7 @@ void main()
     
     float range = 1.0f;
     float brightness = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    float Threshold = 0.8;
+    float Threshold = 0.5;
     float ThresholdKnee = Threshold * 0.5;
 
     float soft = clamp(brightness - Threshold + ThresholdKnee, 0.0, 2.0 * ThresholdKnee);
